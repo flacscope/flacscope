@@ -1,0 +1,83 @@
+name: Release builds
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux
+            archive: FLACScope-Linux.tar.gz
+          - os: windows-latest
+            label: Windows
+            archive: FLACScope-Windows.zip
+          - os: macos-latest
+            label: macOS
+            archive: FLACScope-macOS.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Linux Tkinter
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run tests
+        run: pytest -q
+      - name: Build executable
+        run: python scripts/build.py
+      - name: Package Linux build
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p package
+          cp dist/FLACScope package/
+          cp README.md LICENSE package/
+          tar -czf "${{ matrix.archive }}" -C package .
+      - name: Package Windows build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item dist/FLACScope.exe package/
+          Copy-Item README.md, LICENSE package/
+          Compress-Archive -Path package/* -DestinationPath "${{ matrix.archive }}" -Force
+      - name: Package macOS build
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p package
+          if [ -d dist/FLACScope.app ]; then
+            cp -R dist/FLACScope.app package/
+          else
+            cp dist/FLACScope package/
+          fi
+          cp README.md LICENSE package/
+          ditto -c -k --sequesterRsrc --keepParent package "${{ matrix.archive }}"
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
+      - name: Attach build to GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.archive }}
+          generate_release_notes: true
