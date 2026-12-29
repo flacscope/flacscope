@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a problem with FLACScope
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FLACScope version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15, Fedora 42, etc.
+    validations:
+      required: true
+  - type: textarea
+    id: measurements
+    attributes:
+      label: File measurements, if relevant
+      description: Sample rate, bit depth, verdict, confidence, cutoff, and highest content. Please do not attach copyrighted music or private paths.
